@@ -1,5 +1,4 @@
-﻿
-using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using TripSplit.Data;
@@ -29,90 +28,48 @@ namespace TripSplit.Controllers
             _users = users;
         }
 
-        // Get user names using Identity
+        // Gets user names (full name, or email if no name)
         private Dictionary<string, string> NamesFor(List<string> ids)
         {
-            Dictionary<string, string> names =
-                new Dictionary<string, string>();
+            Dictionary<string, string> names = new Dictionary<string, string>();
 
             foreach (var user in _users.Users)
             {
-                foreach (var id in ids)
+                if (ids.Contains(user.Id) && !names.ContainsKey(user.Id))
                 {
-                    if (user.Id == id && !names.ContainsKey(user.Id))
-                    {
-                        if (string.IsNullOrWhiteSpace(user.FullName))
-                        {
-                            names.Add(user.Id, user.Email ?? "User");
-                        }
-                        else
-                        {
-                            names.Add(user.Id, user.FullName);
-                        }
-                    }
+                    names.Add(user.Id,
+                        string.IsNullOrWhiteSpace(user.FullName) ? (user.Email ?? "User") : user.FullName);
                 }
             }
-
             return names;
         }
 
-        // My Groups
+        // ---------- My Groups ----------
         public IActionResult Index()
         {
             string uid = _users.GetUserId(User)!;
+            List<GroupCardViewModel> cards = new List<GroupCardViewModel>();
 
-            List<GroupCardViewModel> cards =
-                new List<GroupCardViewModel>();
-
-            List<Group> groups = _groups.GetGroupsForUser(uid);
-
-            foreach (var group in groups)
+            foreach (var group in _groups.GetGroupsForUser(uid))
             {
-                List<GroupMember> members =
-                    _members.GetActiveMembers(group.Id);
+                List<GroupMember> members = _members.GetActiveMembers(group.Id);
 
                 string role = "Member";
-
-                foreach (var member in members)
-                {
-                    if (member.UserId == uid)
-                    {
-                        role = member.Role;
-                    }
-                }
-
                 List<string> otherIds = new List<string>();
 
                 foreach (var member in members)
                 {
-                    if (member.UserId != uid)
-                    {
-                        otherIds.Add(member.UserId);
-                    }
+                    if (member.UserId == uid) role = member.Role;
+                    else otherIds.Add(member.UserId);
                 }
 
                 Dictionary<string, string> names = NamesFor(otherIds);
 
-                List<string> memberNames = new List<string>();
-
-                foreach (var name in names.Values)
-                {
-                    memberNames.Add(name);
-                }
-
-                string displayNames = "Just you so far";
-
-                if (memberNames.Count > 0)
-                {
-                    displayNames = string.Join(", ", memberNames);
-                }
-
                 GroupCardViewModel card = new GroupCardViewModel();
-
                 card.Id = group.Id;
                 card.Name = group.Name;
                 card.Role = role;
-                card.MemberNames = displayNames;
+                card.MemberNames = names.Count > 0 ? string.Join(", ", names.Values) : "Just you so far";
 
                 cards.Add(card);
             }
@@ -120,6 +77,7 @@ namespace TripSplit.Controllers
             return View(cards);
         }
 
+        // ---------- Create group ----------
         [HttpGet]
         public IActionResult Create()
         {
@@ -127,10 +85,9 @@ namespace TripSplit.Controllers
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
-        public IActionResult Create(string name, string description)
+        public IActionResult Create(string groupName, string? description)
         {
-            if (string.IsNullOrWhiteSpace(name))
+            if (string.IsNullOrWhiteSpace(groupName))
             {
                 ViewBag.Error = "Please enter a group name.";
                 return View();
@@ -139,8 +96,7 @@ namespace TripSplit.Controllers
             string uid = _users.GetUserId(User)!;
 
             Group group = new Group();
-
-            group.Name = name.Trim();
+            group.Name = groupName.Trim();
             group.Description = description?.Trim() ?? "";
             group.createdBy = uid;
             group.IsActive = true;
@@ -148,7 +104,6 @@ namespace TripSplit.Controllers
             _groups.Add(group);
 
             GroupMember member = new GroupMember();
-
             member.GroupId = group.Id;
             member.UserId = uid;
             member.Role = "Admin";
@@ -157,138 +112,129 @@ namespace TripSplit.Controllers
 
             _members.AddMember(member);
 
+            TempData["Message"] = "Group created.";
             return RedirectToAction("Details", new { id = group.Id });
         }
 
+        // ---------- Group details ----------
         public IActionResult Details(int id)
         {
             string uid = _users.GetUserId(User)!;
 
-            GroupMember me = _members.GetMembership(id, uid);
+            GroupMember? me = _members.GetMembership(id, uid);
+            if (me == null) return NotFound();
 
-            if (me == null)
-            {
-                return NotFound();
-            }
+            Group? group = _groups.GetById(id);
+            if (group == null || !group.IsActive) return NotFound();
 
-            Group group = _groups.GetById(id);
-
-            if (group == null || !group.IsActive)
-            {
-                return NotFound();
-            }
-
-            List<GroupMember> members =
-                _members.GetActiveMembers(id);
-
-            List<Expense> expenses =
-                _expenses.GetByGroup(id);
+            List<GroupMember> members = _members.GetActiveMembers(id);
+            List<Expense> expenses = _expenses.GetByGroup(id);
 
             List<string> ids = new List<string>();
-
-            foreach (var member in members)
-            {
-                ids.Add(member.UserId);
-            }
-
-            foreach (var expense in expenses)
-            {
-                ids.Add(expense.PaidById);
-            }
+            foreach (var member in members) ids.Add(member.UserId);
+            foreach (var expense in expenses) ids.Add(expense.PaidById);
 
             Dictionary<string, string> names = NamesFor(ids);
 
             GroupDetailsViewModel vm = new GroupDetailsViewModel();
-
             vm.Group = group;
             vm.IsAdmin = me.Role == "Admin";
 
             foreach (var member in members)
             {
-                string memberName = "Unknown";
-
-                if (names.ContainsKey(member.UserId))
-                {
-                    memberName = names[member.UserId];
-                }
-
                 MemberRow row = new MemberRow();
-
-                row.Name = memberName;
+                row.Name = names.ContainsKey(member.UserId) ? names[member.UserId] : "Unknown";
                 row.Role = member.Role;
-
                 vm.Members.Add(row);
             }
 
             foreach (var expense in expenses)
             {
-                string paidByName = "Unknown";
-
-                if (names.ContainsKey(expense.PaidById))
-                {
-                    paidByName = names[expense.PaidById];
-                }
-
                 ExpenseRow row = new ExpenseRow();
-
                 row.Description = expense.Description;
                 row.Amount = expense.Amount;
-                row.PaidByName = paidByName;
+                row.PaidByName = names.ContainsKey(expense.PaidById) ? names[expense.PaidById] : "Unknown";
                 row.Date = expense.Date;
-
                 vm.Expenses.Add(row);
             }
 
             return View(vm);
         }
 
+        // ---------- Add member (Ajax returns JSON) ----------
         [HttpPost]
-        [ValidateAntiForgeryToken]
+        
         public async Task<IActionResult> AddMember(int groupId, string email)
         {
+            bool isAjax = Request.Headers["X-Requested-With"] == "XMLHttpRequest";
             string uid = _users.GetUserId(User)!;
 
-            GroupMember me = _members.GetMembership(groupId, uid);
+            GroupMember? me = _members.GetMembership(groupId, uid);
 
             if (me == null || me.Role != "Admin")
             {
+                if (isAjax) return Json(new { success = false, message = "Only the admin can add members." });
                 return Forbid();
             }
 
-            var user = await _users.FindByEmailAsync(email.Trim());
+            bool success = false;
+            string message;
+
+            var user = string.IsNullOrWhiteSpace(email) ? null : await _users.FindByEmailAsync(email.Trim());
 
             if (user == null)
             {
-                TempData["Error"] =
-                    "No registered user has that email.";
+                message = "No registered user has that email. Ask your friend to sign up first.";
+            }
+            else if (_members.GetMembership(groupId, user.Id) != null)
+            {
+                message = "That person is already in this group.";
             }
             else
             {
-                GroupMember existing =
-                    _members.GetMembership(groupId, user.Id);
+                GroupMember member = new GroupMember();
+                member.GroupId = groupId;
+                member.UserId = user.Id;
+                member.Role = "Member";
+                member.JoinedAt = DateTime.Now;
+                member.IsActive = true;
 
-                if (existing != null)
-                {
-                    TempData["Error"] =
-                        "That person is already in this group.";
-                }
-                else
-                {
-                    GroupMember member = new GroupMember();
+                _members.AddMember(member);
 
-                    member.GroupId = groupId;
-                    member.UserId = user.Id;
-                    member.Role = "Member";
-                    member.JoinedAt = DateTime.Now;
-                    member.IsActive = true;
-
-                    _members.AddMember(member);
-
-                    TempData["Message"] = "Member added.";
-                }
+                success = true;
+                message = "Member added.";
             }
 
+            if (isAjax) return Json(new { success, message });
+
+            TempData[success ? "Message" : "Error"] = message;
             return RedirectToAction("Details", new { id = groupId });
+        }
+
+        // ---------- Member list partial (used by Ajax) ----------
+        [HttpGet]
+        public IActionResult MemberList(int groupId)
+        {
+            string uid = _users.GetUserId(User)!;
+            if (_members.GetMembership(groupId, uid) == null) return NotFound();
+
+            List<GroupMember> members = _members.GetActiveMembers(groupId);
+
+            List<string> ids = new List<string>();
+            foreach (var m in members) ids.Add(m.UserId);
+
+            Dictionary<string, string> names = NamesFor(ids);
+
+            List<MemberRow> rows = new List<MemberRow>();
+            foreach (var m in members)
+            {
+                MemberRow row = new MemberRow();
+                row.Name = names.ContainsKey(m.UserId) ? names[m.UserId] : "Unknown";
+                row.Role = m.Role;
+                rows.Add(row);
+            }
+
+            return PartialView("_MemberList", rows);
         }
     }
 }

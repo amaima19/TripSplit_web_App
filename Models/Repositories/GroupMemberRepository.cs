@@ -1,5 +1,4 @@
-﻿
-using Dapper;
+﻿using Dapper;
 using TripSplit.Data;
 using TripSplit.Models.Interfaces;
 
@@ -19,21 +18,20 @@ namespace TripSplit.Models.Repositories
             using var db = _factory.CreateConnection();
 
             string sql = @"INSERT INTO GroupMembers
-                           (UserId, GroupId, Role, JoinedAt, IsActive)
+                           (GroupId, UserId, Role, JoinedAt, IsActive)
                            VALUES
-                           (@UserId, @GroupId, @Role, @JoinedAt, @IsActive)";
+                           (@GroupId, @UserId, @Role, @JoinedAt, @IsActive);
+                           SELECT CAST(SCOPE_IDENTITY() AS INT);";
 
-            db.Execute(sql, member);
+            member.Id = db.ExecuteScalar<int>(sql, member);
         }
 
         public List<GroupMember> GetActiveMembers(int groupId)
         {
             using var db = _factory.CreateConnection();
 
-            string sql = @"SELECT *
-                           FROM GroupMembers
-                           WHERE GroupId = @GroupId
-                           AND IsActive = 1";
+            string sql = @"SELECT * FROM GroupMembers
+                           WHERE GroupId = @GroupId AND IsActive = 1";
 
             return db.Query<GroupMember>(sql, new { GroupId = groupId }).ToList();
         }
@@ -42,8 +40,7 @@ namespace TripSplit.Models.Repositories
         {
             using var db = _factory.CreateConnection();
 
-            string sql = @"SELECT *
-                           FROM GroupMembers
+            string sql = @"SELECT * FROM GroupMembers
                            WHERE GroupId = @GroupId
                            AND UserId = @UserId
                            AND IsActive = 1";
@@ -52,7 +49,7 @@ namespace TripSplit.Models.Repositories
                 sql, new { GroupId = groupId, UserId = userId });
         }
 
-        public void saveMember(GroupMember member)
+        public void SaveMember(GroupMember member)
         {
             using var db = _factory.CreateConnection();
 

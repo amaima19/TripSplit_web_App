@@ -27,7 +27,7 @@
 
             <form method="post" action="/Expense/Create">
 
-                @Html.AntiForgeryToken()
+                
 
                 <input type="hidden"
                        name="GroupId"
@@ -43,7 +43,7 @@
                            name="Description"
                            class="form-control"
                            value="@Model.Description"
-                           placeholder="e.g. Dinner, Hotel, Transport"
+                           placeholder="e.g. Dinner"
                            required />
 
                 </div>

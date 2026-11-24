@@ -100,7 +100,6 @@ namespace TripSplit.Controllers
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public IActionResult Create(ExpenseFormViewModel vm)
         {
             string uid = _users.GetUserId(User)!;

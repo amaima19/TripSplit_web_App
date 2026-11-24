@@ -1,0 +1,14 @@
+﻿@model List<TripSplit.Models.ViewModel.MemberRow>
+
+<ul class="list-group list-group-flush mb-3">
+    @foreach (var member in Model)
+    {
+        <li class="list-group-item">
+            @member.Name
+            @if (member.Role == "Admin")
+            {
+                <span class="badge bg-primary">Admin</span>
+            }
+        </li>
+    }
+</ul>
