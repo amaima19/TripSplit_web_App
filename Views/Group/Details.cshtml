@@ -5,6 +5,7 @@
 }
 
 <div class="d-flex justify-content-between align-items-center mb-4">
+    <input type="hidden" id="currentGroupId" value="@Model.Group.Id" />
     <div>
         <h2 class="mb-0">@Model.Group.Name</h2>
         <p class="text-muted mb-0">@(Model.IsAdmin ? "You are the admin" : "You are a member")</p>
@@ -14,7 +15,7 @@
 </div>
 
 <div class="row">
-
+    @await Component.InvokeAsync("GroupSummary", new { groupId = Model.Group.Id })
     <div class="col-lg-7 mb-4">
         <div class="card shadow p-3">
             <h4>Expenses</h4>

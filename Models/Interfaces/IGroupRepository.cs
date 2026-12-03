@@ -1,10 +1,8 @@
-﻿namespace TripSplit.Models.Interfaces
+﻿// IGroupRepository.cs
+namespace TripSplit.Models.Interfaces
 {
-    public interface IGroupRepository
+    public interface IGroupRepository : IRepository<Group>
     {
-        void Add(Group group);
-       Group ? GetById(int id);
         List<Group> GetGroupsForUser(string userId);
-        void Save(Group group);
     }
 }

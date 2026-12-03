@@ -1,0 +1,22 @@
+﻿@model TripSplit.Models.ViewModel.GroupSummaryViewModel
+
+<div class="row mb-4 text-center">
+    <div class="col-md-4 mb-2">
+        <div class="card shadow p-3">
+            <h6 class="text-muted mb-1">Members</h6>
+            <h3 class="mb-0">@Model.MemberCount</h3>
+        </div>
+    </div>
+    <div class="col-md-4 mb-2">
+        <div class="card shadow p-3">
+            <h6 class="text-muted mb-1">Expenses</h6>
+            <h3 class="mb-0">@Model.ExpenseCount</h3>
+        </div>
+    </div>
+    <div class="col-md-4 mb-2">
+        <div class="card shadow p-3">
+            <h6 class="text-muted mb-1">Total spent</h6>
+            <h3 class="mb-0">Rs @Model.TotalSpent</h3>
+        </div>
+    </div>
+</div>

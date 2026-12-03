@@ -25,3 +25,36 @@
     });
 
 });
+// ---------- SignalR notifications ----------
+function showToast(message) {
+    var item = $("<div class='alert alert-info shadow mb-2'></div>").text(message);
+    $("#notificationBox").append(item);
+    setTimeout(function () {
+        item.fadeOut(400, function () { item.remove(); });
+    }, 6000);
+}
+
+$(document).ready(function () {
+
+    if (typeof signalR === "undefined" || $("#notificationBox").length === 0) {
+        return;   // not logged in, or the library did not load
+    }
+
+    var connection = new signalR.HubConnectionBuilder()
+        .withUrl("/notificationHub")
+        .withAutomaticReconnect()
+        .build();
+
+    connection.on("ReceiveNotification", function (message) {
+        showToast(message);
+    });
+
+    connection.start().then(function () {
+        var groupId = $("#currentGroupId").val();
+        if (groupId) {
+            connection.invoke("JoinGroup", parseInt(groupId));
+        }
+    }).catch(function (err) {
+        console.error(err.toString());
+    });
+});

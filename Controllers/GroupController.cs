@@ -1,10 +1,14 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
 using TripSplit.Data;
 using TripSplit.Models;
 using TripSplit.Models.Interfaces;
 using TripSplit.Models.ViewModel;
+using TripSplit.Services;
+using Microsoft.AspNetCore.SignalR;
+using TripSplit.Hubs;
 
 namespace TripSplit.Controllers
 {
@@ -15,34 +19,33 @@ namespace TripSplit.Controllers
         private readonly IGroupMemberRepository _members;
         private readonly IExpenseRepository _expenses;
         private readonly UserManager<ApplicationUser> _users;
-
+        private readonly IUserDirectory _directory;
+        private readonly IGroupInfoCache _groupCache;
+        private readonly IHubContext<NotificationHub> _hub;
         public GroupController(
             IGroupRepository groups,
             IGroupMemberRepository members,
             IExpenseRepository expenses,
-            UserManager<ApplicationUser> users)
+            UserManager<ApplicationUser> users,
+             IUserDirectory directory,
+             IGroupInfoCache groupCache,
+             IHubContext<NotificationHub> hub)
         {
             _groups = groups;
             _members = members;
             _expenses = expenses;
             _users = users;
+            _directory = directory;
+            _groupCache = groupCache;
+            _hub = hub;
         }
-
         // Gets user names (full name, or email if no name)
+        
         private Dictionary<string, string> NamesFor(List<string> ids)
         {
-            Dictionary<string, string> names = new Dictionary<string, string>();
-
-            foreach (var user in _users.Users)
-            {
-                if (ids.Contains(user.Id) && !names.ContainsKey(user.Id))
-                {
-                    names.Add(user.Id,
-                        string.IsNullOrWhiteSpace(user.FullName) ? (user.Email ?? "User") : user.FullName);
-                }
-            }
-            return names;
+            return _directory.GetNames(ids);
         }
+        
 
         // ---------- My Groups ----------
         public IActionResult Index()
@@ -73,7 +76,8 @@ namespace TripSplit.Controllers
 
                 cards.Add(card);
             }
-
+            ViewBag.LastGroupId = HttpContext.Session.GetInt32("lastGroupId_" + uid);
+            ViewBag.LastGroupName = HttpContext.Session.GetString("lastGroupName_" + uid);
             return View(cards);
         }
 
@@ -124,8 +128,11 @@ namespace TripSplit.Controllers
             GroupMember? me = _members.GetMembership(id, uid);
             if (me == null) return NotFound();
 
-            Group? group = _groups.GetById(id);
+            Group? group = _groupCache.GetGroup(id);
             if (group == null || !group.IsActive) return NotFound();
+
+            HttpContext.Session.SetInt32("lastGroupId_" + uid, id);
+            HttpContext.Session.SetString("lastGroupName_" + uid, group.Name);
 
             List<GroupMember> members = _members.GetActiveMembers(id);
             List<Expense> expenses = _expenses.GetByGroup(id);
@@ -201,6 +208,9 @@ namespace TripSplit.Controllers
 
                 _members.AddMember(member);
 
+                string groupName = _groups.GetById(groupId)?.Name ?? "a group";
+                await _hub.Clients.User(user.Id)
+                    .SendAsync("ReceiveNotification", $"You were added to \"{groupName}\"");
                 success = true;
                 message = "Member added.";
             }

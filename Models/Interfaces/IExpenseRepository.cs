@@ -1,9 +1,9 @@
-﻿namespace TripSplit.Models.Interfaces
+﻿// IExpenseRepository.cs
+namespace TripSplit.Models.Interfaces
 {
-    public interface IExpenseRepository
+    public interface IExpenseRepository : IRepository<Expense>
     {
-       List< Expense> GetByGroup(int groupId);
-        void Save(Expense expense);
-        void Add(Expense expense,List<ExpenseSplit>splits);
+        List<Expense> GetByGroup(int groupId);
+        void Add(Expense expense, List<ExpenseSplit> splits);
     }
 }
